@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MRC Egypt 2026 – Football Judges Quiz</title>
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--tx:#1c2420;--mut:#5c6a62;--line:#dfe5df;--ac:#1f7a4d;--acx:#fff;--ok:#1f7a4d;--okbg:#e3f3ea;--bad:#b3261e;--badbg:#fbe6e4;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#121815;--card:#1b231f;--tx:#e8eee9;--mut:#9aa8a0;--line:#2c3832;--ac:#4cc38a;--acx:#0c1a12;--ok:#4cc38a;--okbg:#17352570;--bad:#ff8a80;--badbg:#3a1b1970}}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:680px;margin:0 auto;padding:16px}
+h1{font-size:1.35rem;margin:8px 0 4px}
+.sub{color:var(--mut);margin:0 0 16px;font-size:.95rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+.q{font-weight:600;margin:0 0 10px}
+label.o{display:block;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin:6px 0;cursor:pointer}
+label.o input{margin-right:8px}
+label.o.ok{background:var(--okbg);border-color:var(--ok)}
+label.o.bad{background:var(--badbg);border-color:var(--bad)}
+.why{margin:10px 0 0;font-size:.92rem;color:var(--mut)}
+input[type=text],input[type=tel]{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+button{background:var(--ac);color:var(--acx);border:0;border-radius:10px;padding:12px 18px;font:inherit;font-weight:600;cursor:pointer}
+button.alt{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+button:disabled{opacity:.5}
+.score{font-size:2rem;font-weight:700;margin:0}
+.msg{margin:8px 0 0;font-size:.92rem;color:var(--mut)}
+.errt{color:var(--bad)}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>⚽ Football Judges Quiz</h1>
+<p class="sub">MRC Egypt 2026 · 10 questions · one answer each</p>
+<div class="card">
+<label for="nm" class="q">Your name</label>
+<input id="nm" type="text" maxlength="60" placeholder="Full name" autocomplete="name">
+<p class="q" style="margin-top:12px"><label for="ph">Phone number</label></p>
+<input id="ph" type="tel" maxlength="20" placeholder="e.g. 01012345678" autocomplete="tel">
+<p class="msg">You can submit once per phone number. The correct answers appear after you submit.</p>
+</div>
+<div id="qs"></div>
+<button id="go" disabled>Submit answers</button>
+<p id="err" class="msg errt"></p>
+<div id="res" class="card hide"><p class="score" id="sc"></p><p class="msg" id="st"></p></div>
+</main>
+<script>
+// 1) After deploying the Google Apps Script, paste its Web app URL between the quotes:
+var ENDPOINT="https://script.google.com/macros/s/AKfycbx7OeVxRUwxLX66Ch7HqYtNew8gMr_NEYKctQjfnflyRBUubVzrTGGpmQQ3z-uZYit0/exec";
+
+var Q=[],sel=[],done=false,busy=false,qs=$("qs");
+function $(i){return document.getElementById(i)}
+function fail(m){$("err").textContent=m;busy=false;$("go").disabled=false}
+
+function renderQuestions(items){
+  Q=items;
+  qs.innerHTML="";
+  Q.forEach(function(x,i){
+    var c=document.createElement("div");c.className="card";
+    var p=document.createElement("p");p.className="q";p.textContent=(i+1)+". "+x.q;c.appendChild(p);
+    x.o.forEach(function(t,j){
+      var l=document.createElement("label");l.className="o";
+      var r=document.createElement("input");r.type="radio";r.name="q"+i;r.value=j;
+      r.onchange=function(){sel[i]=j};
+      l.appendChild(r);l.appendChild(document.createTextNode(t));c.appendChild(l);
+    });
+    var w=document.createElement("p");w.className="why hide";w.id="w"+i;c.appendChild(w);
+    qs.appendChild(c);
+  });
+}
+
+async function loadQuiz(){
+  if(ENDPOINT.indexOf("http")!==0){
+    $("err").textContent="This quiz is not connected yet. Please tell the organiser.";
+    return;
+  }
+  $("err").textContent="Loading questions…";
+  try{
+    var r=await fetch(ENDPOINT);
+    var data=await r.json();
+    if(!data||!data.ok||!Array.isArray(data.questions)){
+      $("err").textContent="Could not load quiz questions.";
+      return;
+    }
+    $("err").textContent="";
+    renderQuestions(data.questions);
+    $("go").disabled=false;
+  }catch(e){
+    $("err").textContent="Could not reach the server. Check your connection and try again.";
+  }
+}
+
+function review(answers,why){
+  Q.forEach(function(x,i){
+    var correctIdx=Array.isArray(answers)?answers[i]:undefined;
+    var reason=Array.isArray(why)?(why[i]||""):"";
+    document.querySelectorAll('input[name="q'+i+'"]').forEach(function(r){
+      r.disabled=true;var j=+r.value,l=r.parentNode;
+      if(j===correctIdx)l.classList.add("ok");else if(j===sel[i])l.classList.add("bad");
+    });
+    var w=$("w"+i);
+    var ansLabel=x.o[correctIdx]!==undefined?x.o[correctIdx]:"Unavailable";
+    w.textContent="Answer: "+ansLabel+(reason?". "+reason:"");
+    w.classList.remove("hide");
+  });
+}
+
+$("go").onclick=async function(){
+  if(done||busy||!Q.length)return;
+  var name=$("nm").value.trim(),phone=$("ph").value.trim(),digits=phone.replace(/\D/g,"");
+  if(!name)return fail("Please enter your name.");
+  if(digits.length<10||digits.length>15)return fail("Please enter a valid phone number.");
+  var miss=Q.length-sel.filter(function(v){return v!==undefined}).length;
+  if(miss&&!confirm(miss+" question(s) unanswered. Submit anyway?"))return;
+  if(ENDPOINT.indexOf("http")!==0)return fail("This quiz is not connected yet. Please tell the organiser.");
+  busy=true;$("go").disabled=true;$("err").textContent="Submitting…";
+  var res;
+  try{
+    var r=await fetch(ENDPOINT,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({name:name,phone:phone,answers:Q.map(function(_,i){return sel[i]===undefined?-1:sel[i]})})});
+    res=await r.json();
+  }catch(e){return fail("Could not reach the server. Check your connection and try again.")}
+  if(!res||!res.ok){
+    if(res&&res.error==="duplicate")return fail("This phone number has already submitted the quiz.");
+    if(res&&res.error==="invalid")return fail("Please check your name and phone number.");
+    return fail("Something went wrong. Please try again.");
+  }
+  done=true;$("err").textContent="";
+  review(res.answers,res.why);
+  $("sc").textContent="Score: "+res.score+" / "+res.total;
+  $("st").textContent="Thank you. Your result was recorded.";
+  $("res").classList.remove("hide");
+  window.scrollTo({top:$("res").offsetTop-12,behavior:"smooth"});
+};
+
+loadQuiz();
+</script>
+</body>
+</html>
